@@ -28,4 +28,4 @@ services:
       - key: AES_KEY_HEX
         value: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       - key: CORS_ORIGINS
-        value: https://bloodlink-frontend.vercel.app,http://localhost:4200
+        value: https://bloodlink-one-rouge.vercel.apps,http://localhost:4200
