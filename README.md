@@ -17,7 +17,7 @@
 
 | Servicio | Plataforma | URL / Endpoint | Notas |
 | :--- | :--- | :--- | :--- |
-| **Frontend Web (Angular)** | Vercel | `https://bloodlink-one-rouge.vercel.app` *(placeholder configurable según proyecto en Vercel)* | Proxy `/api/*`, `/soap/*` y `/health` configurado en `frontend/vercel.json` |
+| **Frontend Web (Angular)** | Vercel | `https://bloodlink-one-rouge.vercel.app` | Proxy `/api/*`, `/soap/*` y `/health` configurado en `frontend/vercel.json` |
 | **Backend API + SOAP (Go)** | Render | `https://bloodlink-backend-f70s.onrender.com` | Monolito modular en Docker conectado a PostgreSQL administrado |
 | **Healthcheck del Backend** | Render | `https://bloodlink-backend-f70s.onrender.com/health` | También disponible en `/api/v1/health` (`GET` / `HEAD`) |
 
