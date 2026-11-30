@@ -282,8 +282,15 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
       font-weight: 800;
     }
     @media (max-width: 520px) {
+      .login-page {
+        padding: 1.25rem 1rem;
+      }
       .login-card {
-        padding: 1.5rem;
+        padding: 1.5rem 1.25rem;
+        border-radius: 24px;
+      }
+      .login-input {
+        font-size: 1rem;
       }
     }
   `],

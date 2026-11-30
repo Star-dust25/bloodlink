@@ -21,7 +21,7 @@ func newMockInventarioRepo() *mockInventarioRepo {
 	now := time.Now().Truncate(24 * time.Hour)
 	return &mockInventarioRepo{
 		bancos: []domain.BancoSangre{
-			{ID: "HOSP-MINSA-01", Nombre: "Hospital Santa Rosa", TipoInstitucion: "MINSA", Coordenadas: "-5.1945,-80.6328", Jurisdiccion: "Piura Oeste"},
+			{ID: "HOSP-MINSA-01", Nombre: "Hospital Santa Rosa", TipoInstitucion: "MINSA", Coordenadas: "-5.18377,-80.66561", Jurisdiccion: "Piura Oeste"},
 		},
 		unidades: map[string]*domain.UnidadSangre{
 			"UND-2026-0101": {

@@ -15,7 +15,7 @@ export interface SelectOption {
     '(document:keydown.escape)': 'close()',
   },
   template: `
-    <div class="custom-select" [class.open]="isOpen()">
+    <div class="custom-select" [class.open]="isOpen()" [class.compact]="compact()">
       <button
         type="button"
         class="select-trigger"
@@ -81,6 +81,7 @@ export interface SelectOption {
   `,
   styles: [`
     .custom-select { position: relative; width: 100%; }
+    .custom-select.compact { width: auto; min-width: 84px; }
     .select-trigger {
       width: 100%; min-height: 54px; padding: 12px 18px;
       border-radius: 16px; border: 1.5px solid var(--border-subtle);
@@ -88,6 +89,11 @@ export interface SelectOption {
       display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
       cursor: pointer; text-align: left; transition: all 0.2s ease;
     }
+    .custom-select.compact .select-trigger {
+      min-height: 42px; padding: 6px 14px; border-radius: 9999px;
+      background-color: #FFFFFF; gap: 0.5rem;
+    }
+    .custom-select.compact .select-menu { min-width: 88px; }
     .custom-select.open .select-trigger,
     .select-trigger:focus-visible {
       outline: none; background-color: #FFFFFF;
@@ -109,6 +115,7 @@ export interface SelectOption {
       position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 40;
       background-color: #FFFFFF; border: 1px solid var(--border-subtle);
       border-radius: 20px; padding: 6px;
+      max-height: min(280px, 50dvh); overflow-y: auto; max-width: calc(100vw - 2rem);
       box-shadow: 0 16px 36px rgba(34, 30, 30, 0.12);
       display: flex; flex-direction: column; gap: 2px;
       opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px);
@@ -143,6 +150,7 @@ export class CustomSelectComponent {
   readonly placeholder = input<string>('Selecciona una opción');
   readonly ariaLabel = input<string>('Selector');
   readonly placement = input<'bottom' | 'top'>('bottom');
+  readonly compact = input<boolean>(false);
   readonly valueChange = output<string>();
 
   protected readonly isOpen = signal(false);

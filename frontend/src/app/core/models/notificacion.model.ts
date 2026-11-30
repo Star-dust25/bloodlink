@@ -20,6 +20,7 @@ export interface UnidadPorCaducar {
 
 export interface VerificacionCaducidadResponse {
   totalDetectadas: number;
+  unidadesMarcadasVencidas?: number;
   alertasPublicadas: number;
   unidades: UnidadPorCaducar[];
   ejecutadoEn: string;

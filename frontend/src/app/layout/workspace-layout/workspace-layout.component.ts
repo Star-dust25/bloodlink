@@ -1,8 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { RolUsuario } from '../../core/models/auth.model';
 import { AuthService } from '../../core/services/auth.service';
+import { ScrollLockService } from '../../core/services/scroll-lock.service';
 import { formatHospital, formatRol } from '../../core/utils/label.util';
+import { ConfirmModalComponent } from '../../shared/ui/confirm-modal/confirm-modal.component';
 
 interface NavItem {
   label: string;
@@ -25,22 +29,10 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
     roles: ['MEDICO', 'PERSONAL_BANCO', 'COORDINADOR'],
   },
   {
-    label: 'Pedir unidades',
-    route: '/emergencias/nueva',
-    icon: 'plus',
-    roles: ['MEDICO'],
-  },
-  {
     label: 'Inventario de sangre',
     route: '/inventario',
     icon: 'droplet',
     roles: ['PERSONAL_BANCO', 'COORDINADOR', 'MEDICO'],
-  },
-  {
-    label: 'Ingresar unidad',
-    route: '/inventario/nueva',
-    icon: 'box',
-    roles: ['PERSONAL_BANCO'],
   },
   {
     label: 'Historial de unidad',
@@ -65,41 +57,45 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
 @Component({
   selector: 'app-workspace-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ConfirmModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="workspace-shell">
       <aside class="sidebar no-print" [class.open]="mobileMenuOpen()">
         <div class="sidebar-top">
-          <a routerLink="/" class="sidebar-brand">BloodLink</a>
+          <a routerLink="/" class="sidebar-brand" (click)="closeMobileMenu()">BloodLink</a>
           <button
             type="button"
             class="mobile-toggle"
             (click)="toggleMobileMenu()"
+            [attr.aria-expanded]="mobileMenuOpen()"
             aria-label="Alternar menú"
           >
-            {{ mobileMenuOpen() ? 'Cerrar' : 'Menú' }}
+            @if (mobileMenuOpen()) {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+              <span>Cerrar</span>
+            } @else {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 7H20M4 12H20M4 17H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+              <span>Menú</span>
+            }
           </button>
         </div>
 
         <nav class="sidebar-nav" aria-label="Navegación institucional">
           @for (item of visibleNavItems(); track item.route) {
             <a
+              class="nav-link"
               [routerLink]="item.route"
               routerLinkActive="active"
-              [routerLinkActiveOptions]="{ exact: item.route === '/emergencias' || item.route === '/inventario' }"
               (click)="closeMobileMenu()"
             >
-              <span class="nav-dot" aria-hidden="true"></span>
               <span>{{ item.label }}</span>
             </a>
           }
-
-          <div class="nav-divider"></div>
-          <a routerLink="/donantes/registro" (click)="closeMobileMenu()">
-            <span class="nav-dot" aria-hidden="true"></span>
-            <span>Portal de donantes</span>
-          </a>
         </nav>
 
         @if (auth.currentUser(); as user) {
@@ -107,7 +103,7 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
             <div class="user-name">{{ user.nombreCompleto }}</div>
             <div class="user-role">{{ formatRolLabel(user.rol) }}</div>
             <div class="user-hospital">{{ formatHospitalLabel(user.hospitalId) }}</div>
-            <button type="button" class="logout-btn" (click)="auth.logout()">
+            <button type="button" class="logout-btn" (click)="solicitarCerrarSesion()">
               Cerrar sesión
             </button>
           </div>
@@ -119,6 +115,19 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
           <router-outlet />
         </main>
       </div>
+
+      <app-confirm-modal
+        [open]="confirmandoSalida()"
+        icon="logout"
+        [centered]="true"
+        confirmTone="dark"
+        title="¿Cerrar sesión?"
+        message="Tendrás que volver a ingresar tus credenciales para acceder a BloodLink."
+        cancelLabel="Seguir aquí"
+        confirmLabel="Cerrar sesión"
+        (cancel)="cancelarCerrarSesion()"
+        (confirm)="confirmarCerrarSesion()"
+      />
     </div>
   `,
   styles: [`
@@ -128,15 +137,20 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
       background-color: var(--bg-canvas);
     }
     .sidebar {
-      width: 262px;
+      width: 254px;
       margin: 1rem 0 1rem 1rem;
+      position: sticky;
+      top: 1rem;
+      height: calc(100dvh - 2rem);
+      max-height: calc(100dvh - 2rem);
       border-radius: var(--radius-card);
       background-color: var(--brand-ink);
       color: var(--text-on-ink);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 1.5rem 1.15rem;
+      overflow: hidden;
+      padding: 1.35rem 1.15rem;
       flex-shrink: 0;
       box-shadow: var(--shadow-soft);
     }
@@ -144,11 +158,12 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 0.35rem;
+      padding: 0 0.3rem;
     }
     .sidebar-brand {
       display: inline-block;
-      font-size: 1.45rem;
+      padding-inline: 0.85rem;
+      font-size: 1.65rem;
       font-weight: 900;
       letter-spacing: -0.02em;
       line-height: 1.1;
@@ -156,87 +171,86 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
     }
     .mobile-toggle {
       display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 44px;
+      min-width: 44px;
       background: rgba(250, 248, 242, 0.12);
       color: var(--text-on-ink);
       border: 1px solid rgba(250, 248, 242, 0.25);
-      padding: 0.4rem 0.9rem;
-      font-size: 0.82rem;
+      padding: 0.45rem 0.95rem;
+      font-size: 0.86rem;
       font-weight: 700;
       border-radius: var(--radius-pill);
       cursor: pointer;
     }
     .sidebar-nav {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
       display: flex;
       flex-direction: column;
-      gap: 0.35rem;
-      margin: 1.75rem 0 auto;
+      gap: 0.45rem;
+      margin: 1.35rem 0 0;
     }
-    .sidebar-nav a {
+    .sidebar-nav a.nav-link {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
-      color: rgba(250, 248, 242, 0.82);
-      padding: 0.65rem 1rem;
+      width: 100%;
+      color: rgba(250, 248, 242, 0.84);
+      padding: 0.85rem 1.15rem;
       border-radius: var(--radius-pill);
-      font-size: 0.9rem;
+      font-size: 1.04rem;
+      line-height: 1.3;
       font-weight: 700;
+      white-space: nowrap;
     }
-    .nav-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background-color: #3AA1B3;
-      flex-shrink: 0;
-    }
-    .sidebar-nav a:hover {
+    .sidebar-nav a.nav-link:hover {
       background-color: rgba(250, 248, 242, 0.1);
       color: #FFFFFF;
       opacity: 1;
     }
-    .sidebar-nav a.active {
+    .sidebar-nav a.nav-link.active {
       background-color: var(--brand-yellow);
       color: var(--brand-ink);
       font-weight: 800;
     }
-    .sidebar-nav a.active .nav-dot {
-      background-color: var(--brand-ink);
-    }
-    .nav-divider {
-      height: 1px;
-      background-color: rgba(250, 248, 242, 0.14);
-      margin: 0.65rem 0.5rem;
-    }
     .sidebar-user {
-      padding: 1.1rem;
+      flex-shrink: 0;
+      margin-top: 0.75rem;
+      padding: 0.95rem 1rem;
       border-radius: var(--radius-subcard);
       background-color: rgba(250, 248, 242, 0.08);
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: 0.22rem;
     }
     .user-name {
-      font-size: 0.92rem;
+      font-size: 1.02rem;
       font-weight: 800;
       color: #FFFFFF;
     }
     .user-role {
-      font-size: 0.8rem;
+      font-size: 0.9rem;
       font-weight: 700;
       color: var(--brand-yellow);
     }
     .user-hospital {
-      font-size: 0.78rem;
+      font-size: 0.88rem;
       font-weight: 600;
       color: rgba(250, 248, 242, 0.78);
     }
     .logout-btn {
-      margin-top: 0.65rem;
+      margin-top: 0.55rem;
+      min-height: 44px;
       padding: 0.5rem 0.9rem;
       background: rgba(250, 248, 242, 0.12);
       color: #FFFFFF;
       border: none;
       border-radius: var(--radius-pill);
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -247,26 +261,64 @@ const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
     .workspace-main {
       max-width: 1240px;
       margin: 0 auto;
-      padding: 2.25rem 2.25rem 3.5rem;
+      padding: 1.25rem 2.25rem 2.5rem;
     }
     @media (max-width: 900px) {
-      .workspace-shell { flex-direction: column; }
+      .workspace-shell { flex-direction: column; min-width: 0; }
       .sidebar {
-        width: auto;
-        margin: 0.75rem;
-        border-radius: var(--radius-subcard);
-        padding: 1rem 1.15rem;
+        position: sticky;
+        top: 0;
+        z-index: 900;
+        width: 100%;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        margin: 0;
+        border-radius: 0 0 20px 20px;
+        padding: 0.75rem 1rem;
       }
-      .mobile-toggle { display: inline-block; }
+      .sidebar-brand {
+        padding-inline: 0.35rem;
+        font-size: 1.45rem;
+      }
+      .mobile-toggle { display: inline-flex; }
       .sidebar-nav, .sidebar-user { display: none; }
-      .sidebar.open .sidebar-nav, .sidebar.open .sidebar-user { display: flex; }
-      .workspace-main { padding: 1.25rem 1rem 2.5rem; }
+      .sidebar.open {
+        position: fixed;
+        inset: 0;
+        z-index: 1050;
+        width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        overflow-y: auto;
+        padding: 0.9rem 1.15rem calc(1.25rem + env(safe-area-inset-bottom));
+        justify-content: flex-start;
+      }
+      .sidebar.open .sidebar-nav {
+        display: flex;
+        flex: 1 0 auto;
+        overflow: visible;
+        margin: 1rem 0;
+      }
+      .sidebar.open .sidebar-user {
+        display: flex;
+        margin-top: auto;
+      }
+      .workspace-main { padding: 1.1rem 1rem 2.25rem; }
+    }
+    @media (max-width: 480px) {
+      .workspace-main { padding: 0.9rem 0.85rem 2rem; }
     }
   `],
 })
 export class WorkspaceLayoutComponent {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly scrollLock = inject(ScrollLockService);
+
   protected readonly mobileMenuOpen = signal(false);
+  protected readonly confirmandoSalida = signal(false);
   protected readonly formatRolLabel = formatRol;
   protected readonly formatHospitalLabel = formatHospital;
 
@@ -276,11 +328,43 @@ export class WorkspaceLayoutComponent {
     return WORKSPACE_NAV_ITEMS.filter((item) => item.roles.includes(rol));
   });
 
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed()
+      )
+      .subscribe(() => {
+        this.closeMobileMenu();
+      });
+
+    effect((onCleanup) => {
+      if (this.mobileMenuOpen()) {
+        this.scrollLock.lock();
+        onCleanup(() => this.scrollLock.unlock());
+      }
+    });
+  }
+
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update((v) => !v);
   }
 
   closeMobileMenu(): void {
     this.mobileMenuOpen.set(false);
+  }
+
+  solicitarCerrarSesion(): void {
+    this.closeMobileMenu();
+    this.confirmandoSalida.set(true);
+  }
+
+  cancelarCerrarSesion(): void {
+    this.confirmandoSalida.set(false);
+  }
+
+  confirmarCerrarSesion(): void {
+    this.confirmandoSalida.set(false);
+    this.auth.logout();
   }
 }

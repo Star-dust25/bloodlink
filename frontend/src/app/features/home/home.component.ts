@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BANCOS_PIURA_CATALOGO } from '../../core/config/api.config';
 import { HealthStatus } from '../../core/models/interoperabilidad.model';
 import { AuthService } from '../../core/services/auth.service';
 import { InteroperabilidadService } from '../../core/services/interoperabilidad.service';
@@ -67,32 +68,12 @@ const COMPATIBILIDAD_MAP: Record<GrupoCompleto, CompatibilidadInfo> = {
   },
 };
 
-const HOSPITALES_RED = [
-  {
-    nombre: 'Hospital Nacional Santa Rosa',
-    meta: 'MINSA · Piura Oeste',
-    direccion: 'Av. Grau Km 3.5, Veintiséis de Octubre',
-    acento: 'turquoise',
-  },
-  {
-    nombre: 'Hospital III José Cayetano Heredia',
-    meta: 'EsSalud · Castilla',
-    direccion: 'Av. Independencia s/n, Urb. Miraflores',
-    acento: 'yellow',
-  },
-  {
-    nombre: 'Hospital de Apoyo II-2 Sullana',
-    meta: 'MINSA · Sullana',
-    direccion: 'Av. Santa Rosa s/n, Sullana',
-    acento: 'turquoise',
-  },
-  {
-    nombre: 'Clínica Miraflores',
-    meta: 'Sector Privado · Castilla',
-    direccion: 'Calle Las Dalias A-12, Urb. Miraflores',
-    acento: 'yellow',
-  },
-] as const;
+const HOSPITALES_RED = BANCOS_PIURA_CATALOGO.map((b, idx) => ({
+  nombre: b.nombre,
+  meta: `${b.tipoInstitucion} · ${b.jurisdiccion}`,
+  direccion: b.direccion,
+  acento: idx % 2 === 0 ? ('turquoise' as const) : ('yellow' as const),
+}));
 
 const MITOS_DONACION = [
   {

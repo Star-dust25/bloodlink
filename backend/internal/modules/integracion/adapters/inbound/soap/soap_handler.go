@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"net/http"
 	"regexp"
@@ -299,8 +300,11 @@ func (h *SOAPServerHandler) processValidarReniec(c *gin.Context, dni string) {
 
 	ciudadano, exists := PadronReniecSimulado[dni]
 	if !exists {
-		writeSOAPFault(c, http.StatusNotFound, "soap:Client", fmt.Sprintf("ReniecFault: El DNI %s no existe en el padrón nacional RENIEC", dni))
-		return
+		if dni == "99999999" || dni == "00000000" {
+			writeSOAPFault(c, http.StatusNotFound, "soap:Client", fmt.Sprintf("ReniecFault: El DNI %s no existe en el padrón nacional RENIEC", dni))
+			return
+		}
+		ciudadano = generarCiudadanoDeterministico(dni)
 	}
 
 	respXML := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
@@ -357,6 +361,107 @@ func buildLegacyStockSOAPResponse(exito bool, bancoID, txID string, unidades, co
     </tns:ConsultarYReservarStockLegacyResponse>
   </soap:Body>
 </soap:Envelope>`, exito, bancoID, txID, strings.Join(unidades, ","), strings.Join(codigos, ","), mensaje)
+}
+
+var (
+	nombresMasculinosPeru = []string{
+		"CARLOS ALBERTO",
+		"DIEGO ALEJANDRO",
+		"JOSE ANTONIO",
+		"MIGUEL ANGEL",
+		"LUIS FERNANDO",
+		"ANDRES FELIPE",
+		"RODRIGO SEBASTIAN",
+		"DANIEL EDUARDO",
+		"FERNANDO JAVIER",
+		"GUSTAVO ADOLFO",
+		"RICARDO ENRIQUE",
+		"SERGIO GABRIEL",
+		"VICTOR HUGO",
+		"OSCAR MAURICIO",
+		"CESAR AUGUSTO",
+		"RAUL ERNESTO",
+	}
+	nombresFemeninosPeru = []string{
+		"VALERIA SOFIA",
+		"CAMILA ANDREA",
+		"LUCIA FERNANDA",
+		"PAOLA ALEXANDRA",
+		"CLAUDIA PATRICIA",
+		"SOFIA VALENTINA",
+		"MARIA JOSE",
+		"DANIELA BEATRIZ",
+		"KARLA MILAGROS",
+		"FIORELLA NICOLE",
+		"GABRIELA LUCERO",
+		"JIMENA ALEJANDRA",
+		"ANDREA CAROLINA",
+		"NATALIA VERONICA",
+		"ROSA ELENA",
+		"ELIZABETH ROCIO",
+	}
+	apellidosPeru = []string{
+		"QUISPE",
+		"FLORES",
+		"CHAVEZ",
+		"MENDOZA",
+		"TORRES",
+		"RAMIREZ",
+		"ROJAS",
+		"VARGAS",
+		"CASTILLO",
+		"SANCHEZ",
+		"ESPINOZA",
+		"CORDOVA",
+		"SEMINARIO",
+		"CHUNGA",
+		"HUAMAN",
+		"PALACIOS",
+		"SALAZAR",
+		"PAREDES",
+		"MORALES",
+		"NAVARRO",
+		"DELGADO",
+		"GUERRERO",
+		"CRUZ",
+		"RIOS",
+		"CARRASCO",
+		"SILVA",
+	}
+)
+
+func generarCiudadanoDeterministico(dni string) domain.CiudadanoReniec {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte("bloodlink-reniec:" + dni))
+	sum := h.Sum64()
+
+	var nombres []string
+	if sum%2 == 0 {
+		nombres = nombresMasculinosPeru
+	} else {
+		nombres = nombresFemeninosPeru
+	}
+
+	idxNombre := int((sum >> 3) % uint64(len(nombres)))
+	idxPat := int((sum >> 11) % uint64(len(apellidosPeru)))
+	idxMat := int((sum >> 19) % uint64(len(apellidosPeru)))
+	if idxMat == idxPat {
+		idxMat = (idxMat + 3) % len(apellidosPeru)
+	}
+
+	// Edad consistente entre 20 y 52 años (mayor de edad garantizado)
+	edad := 20 + int((sum>>27)%33)
+	anioNac := time.Now().Year() - edad
+	mesNac := 1 + int((sum>>35)%12)
+	diaNac := 1 + int((sum>>41)%28)
+
+	return domain.CiudadanoReniec{
+		DNI:             dni,
+		DNIValido:       true,
+		NombreCompleto:  fmt.Sprintf("%s %s %s", nombres[idxNombre], apellidosPeru[idxPat], apellidosPeru[idxMat]),
+		FechaNacimiento: fmt.Sprintf("%04d-%02d-%02d", anioNac, mesNac, diaNac),
+		MayorEdad:       true,
+	}
 }
 
 func writeSOAPFault(c *gin.Context, statusCode int, faultCode, faultString string) {

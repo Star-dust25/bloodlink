@@ -46,9 +46,7 @@ export class AuthService {
   defaultRouteForRole(rol?: RolUsuario | null): string {
     switch (rol) {
       case 'MEDICO':
-        return '/emergencias';
       case 'PERSONAL_BANCO':
-        return '/inventario';
       case 'COORDINADOR':
         return '/dashboard';
       default:

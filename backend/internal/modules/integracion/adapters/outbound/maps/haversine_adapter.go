@@ -59,7 +59,7 @@ func (a *HaversineMapAdapter) CalcularDistanciaYTiempo(_ context.Context, coordO
 	latOrigen, lonOrigen, err := ParseCoordenadas(coordOrigen)
 	if err != nil {
 		// Default fallback to Hospital Santa Rosa Piura if coordinates string is malformed
-		latOrigen, lonOrigen = -5.1945, -80.6328
+		latOrigen, lonOrigen = -5.18377, -80.66561
 	}
 
 	cacheKey := fmt.Sprintf("%.4f,%.4f->%.4f,%.4f", latOrigen, lonOrigen, latDestino, lonDestino)

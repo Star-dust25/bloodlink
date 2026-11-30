@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/frontend/browser",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://BLOODLINK-BACKEND.onrender.com/api/:path*"
+    },
+    {
+      "source": "/soap/:path*",
+      "destination": "https://BLOODLINK-BACKEND.onrender.com/soap/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://BLOODLINK-BACKEND.onrender.com/health"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

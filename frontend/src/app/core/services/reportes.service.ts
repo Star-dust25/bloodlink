@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
 import { DashboardMetricas, TrazabilidadUnidadReporte } from '../models/reporte.model';
@@ -19,6 +19,18 @@ export class ReportesService {
       `${this.baseUrl}/trazabilidad/${encodeURIComponent(unidadId)}`,
       { params }
     );
+  }
+
+  descargarTrazabilidadRespuesta(
+    unidadId: string,
+    format: 'pdf' | 'csv'
+  ): Observable<HttpResponse<Blob>> {
+    const params = new HttpParams().set('format', format);
+    return this.http.get(`${this.baseUrl}/trazabilidad/${encodeURIComponent(unidadId)}`, {
+      params,
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   descargarTrazabilidadArchivo(unidadId: string, format: 'pdf' | 'csv'): Observable<Blob> {

@@ -134,15 +134,62 @@ func (s *SrvNotificaciones) ListarNotificaciones(ctx context.Context, canal stri
 	return s.repo.ListarNotificaciones(ctx, canal, limit)
 }
 
+func zonaHorariaPeru() *time.Location {
+	loc, err := time.LoadLocation("America/Lima")
+	if err != nil {
+		return time.FixedZone("PET", -5*3600)
+	}
+	return loc
+}
+
 func (s *SrvNotificaciones) EjecutarJobVerificacionCaducidad(ctx context.Context) (*ports.VerificacionCaducidadResponse, error) {
+	loc := zonaHorariaPeru()
+	nowPeru := time.Now().In(loc)
+	inicioHoyPeru := time.Date(nowPeru.Year(), nowPeru.Month(), nowPeru.Day(), 0, 0, 0, 0, loc)
+
 	unidades, err := s.repo.BuscarUnidadesProximasACaducar7Dias(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	marcadasVencidas := 0
 	publicadas := 0
 	for _, u := range unidades {
-		if s.eventBus != nil {
+		if u.DiasRestantes < 0 {
+			detalle := fmt.Sprintf("Unidad %s marcada automáticamente como vencida al superar su fecha de caducidad (%s).", u.CodigoBarras, u.FechaCaducidad)
+			actualizada, err := s.repo.MarcarUnidadComoCaducadaConAuditoria(ctx, u.UnidadID, detalle)
+			if err != nil {
+				return nil, err
+			}
+			if actualizada {
+				marcadasVencidas++
+			}
+
+			yaExiste, err := s.repo.ExisteAlertaCaducidad(ctx, u.UnidadID, "ROJO", nil)
+			if err != nil {
+				return nil, err
+			}
+			if !yaExiste && s.eventBus != nil {
+				s.eventBus.Publish(ctx, events.EventUnidadProximaACaducar, map[string]any{
+					"unidadId":        u.UnidadID,
+					"codigoBarras":    u.CodigoBarras,
+					"bancoId":         u.BancoID,
+					"tipoSangre":      u.TipoSangre,
+					"factorRh":        u.FactorRh,
+					"fechaCaducidad":  u.FechaCaducidad,
+					"diasRestantes":   u.DiasRestantes,
+					"alertaCaducidad": "ROJO",
+				})
+				publicadas++
+			}
+			continue
+		}
+
+		yaExiste, err := s.repo.ExisteAlertaCaducidad(ctx, u.UnidadID, u.AlertaCaducidad, &inicioHoyPeru)
+		if err != nil {
+			return nil, err
+		}
+		if !yaExiste && s.eventBus != nil {
 			s.eventBus.Publish(ctx, events.EventUnidadProximaACaducar, map[string]any{
 				"unidadId":        u.UnidadID,
 				"codigoBarras":    u.CodigoBarras,
@@ -158,9 +205,10 @@ func (s *SrvNotificaciones) EjecutarJobVerificacionCaducidad(ctx context.Context
 	}
 
 	return &ports.VerificacionCaducidadResponse{
-		TotalDetectadas:   len(unidades),
-		AlertasPublicadas: publicadas,
-		Unidades:          unidades,
-		EjecutadoEn:       time.Now().Format(time.RFC3339),
+		TotalDetectadas:          len(unidades),
+		UnidadesMarcadasVencidas: marcadasVencidas,
+		AlertasPublicadas:        publicadas,
+		Unidades:                 unidades,
+		EjecutadoEn:              nowPeru.Format(time.RFC3339),
 	}, nil
 }

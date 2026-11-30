@@ -81,9 +81,19 @@ func (r *NotificacionRepository) BuscarDonantesCompatibles(ctx context.Context, 
 	return res, nil
 }
 
+func zonaHorariaPeru() *time.Location {
+	loc, err := time.LoadLocation("America/Lima")
+	if err != nil {
+		return time.FixedZone("PET", -5*3600)
+	}
+	return loc
+}
+
 func (r *NotificacionRepository) BuscarUnidadesProximasACaducar7Dias(ctx context.Context) ([]domain.UnidadPorCaducar, error) {
-	now := time.Now().Truncate(24 * time.Hour)
-	limite7Dias := now.AddDate(0, 0, 7)
+	loc := zonaHorariaPeru()
+	nowPeru := time.Now().In(loc)
+	inicioHoyPeru := time.Date(nowPeru.Year(), nowPeru.Month(), nowPeru.Day(), 0, 0, 0, 0, loc)
+	limite7Dias := inicioHoyPeru.AddDate(0, 0, 7).Add(23*time.Hour + 59*time.Minute + 59*time.Second)
 
 	var orms []models.UnidadSangreORM
 	if err := r.db.WithContext(ctx).
@@ -95,7 +105,8 @@ func (r *NotificacionRepository) BuscarUnidadesProximasACaducar7Dias(ctx context
 
 	res := make([]domain.UnidadPorCaducar, 0, len(orms))
 	for _, o := range orms {
-		dias := int(math.Ceil(o.FechaCaducidad.Truncate(24*time.Hour).Sub(now).Hours() / 24.0))
+		fechaCad := time.Date(o.FechaCaducidad.Year(), o.FechaCaducidad.Month(), o.FechaCaducidad.Day(), 0, 0, 0, 0, loc)
+		dias := int(math.Round(fechaCad.Sub(inicioHoyPeru).Hours() / 24.0))
 		alerta := "AMARILLO"
 		if dias <= 3 {
 			alerta = "ROJO"
@@ -112,4 +123,56 @@ func (r *NotificacionRepository) BuscarUnidadesProximasACaducar7Dias(ctx context
 		})
 	}
 	return res, nil
+}
+
+func (r *NotificacionRepository) MarcarUnidadComoCaducadaConAuditoria(ctx context.Context, unidadID, detalle string) (bool, error) {
+	actualizada := false
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		ahora := time.Now()
+		res := tx.Model(&models.UnidadSangreORM{}).
+			Where("id = ? AND estado = ?", unidadID, "Disponible").
+			Updates(map[string]any{
+				"estado":     "Caducada",
+				"updated_at": ahora,
+			})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return nil
+		}
+
+		actualizada = true
+		audit := models.AuditLogORM{
+			Entidad:        "UnidadSangre",
+			EntidadID:      unidadID,
+			Accion:         "VENCIMIENTO_AUTOMATICO_UNIDAD",
+			EstadoAnterior: "Disponible",
+			EstadoNuevo:    "Caducada",
+			UsuarioID:      "SYSTEM_EXPIRATION",
+			Detalle:        detalle,
+			Timestamp:      ahora,
+		}
+		return tx.Create(&audit).Error
+	})
+	return actualizada, err
+}
+
+func (r *NotificacionRepository) ExisteAlertaCaducidad(ctx context.Context, unidadID, severidad string, desde *time.Time) (bool, error) {
+	var count int64
+	q := r.db.WithContext(ctx).
+		Model(&models.NotificacionLogORM{}).
+		Where("tipo_evento = ? AND mensaje LIKE ?", "UnidadProximaACaducar", "%Unidad "+unidadID+" %")
+
+	if severidad != "" {
+		q = q.Where("mensaje LIKE ?", "%["+severidad+"]%")
+	}
+	if desde != nil {
+		q = q.Where("created_at >= ?", *desde)
+	}
+
+	if err := q.Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }

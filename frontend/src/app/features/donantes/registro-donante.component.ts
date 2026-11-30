@@ -495,7 +495,7 @@ const CORREO_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
       animation: successScaleIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @media (max-width: 560px) {
-      .donor-card { padding: 1.5rem; }
+      .donor-card { padding: 1.5rem 1.25rem; border-radius: 24px; }
       .blood-row, .two-fields { grid-template-columns: 1fr; }
     }
   `],

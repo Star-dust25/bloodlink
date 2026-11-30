@@ -49,8 +49,8 @@ describe('AuthService (RF-11 IAM & RBAC)', () => {
     expect(service.currentRole()).toBe('MEDICO');
     expect(service.hasRole(['MEDICO'])).toBe(true);
     expect(service.hasRole(['PERSONAL_BANCO'])).toBe(false);
-    expect(service.defaultRouteForRole('MEDICO')).toBe('/emergencias');
-    expect(service.defaultRouteForRole('PERSONAL_BANCO')).toBe('/inventario');
+    expect(service.defaultRouteForRole('MEDICO')).toBe('/dashboard');
+    expect(service.defaultRouteForRole('PERSONAL_BANCO')).toBe('/dashboard');
     expect(service.defaultRouteForRole('COORDINADOR')).toBe('/dashboard');
 
     service.clearSession();

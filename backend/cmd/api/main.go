@@ -84,9 +84,6 @@ func main() {
 	notificacionService.RegistrarSuscripcionesEventos()
 	reporteService := repApp.NewSrvReportes(reporteRepo)
 
-	// Disparar verificación inicial de unidades próximas a caducar (RF-08)
-	_, _ = notificacionService.EjecutarJobVerificacionCaducidad(context.Background())
-
 	// 5. Adaptadores de Entrada HTTP REST y SOAP 1.1 (Inbound Adapters)
 	router := gin.New()
 	router.Use(gin.Recovery(), middleware.RequestLogger(), middleware.CORS(cfg.CORSAllowedOrigins))
@@ -97,10 +94,10 @@ func main() {
 		busOK := eventBus.IsHealthy()
 
 		status := http.StatusOK
-		estadoStr := "UP"
+		estadoStr := "ok"
 		if !dbOK || !busOK {
 			status = http.StatusServiceUnavailable
-			estadoStr = "DEGRADED"
+			estadoStr = "degraded"
 		}
 
 		c.JSON(status, gin.H{
@@ -115,6 +112,8 @@ func main() {
 	router.HEAD("/health", healthHandler)
 
 	apiV1 := router.Group("/api/v1")
+	apiV1.GET("/health", healthHandler)
+	apiV1.HEAD("/health", healthHandler)
 	authMw := middleware.RequireAuth(cfg.JWTSecret)
 
 	authHandler := authHttp.NewAuthHandler(authService)

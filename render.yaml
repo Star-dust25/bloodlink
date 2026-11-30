@@ -1,0 +1,31 @@
+databases:
+  - name: bloodlink-db
+    plan: free
+    databaseName: bloodlink_db
+    user: bloodlink
+
+services:
+  - type: web
+    name: bloodlink-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: GIN_MODE
+        value: release
+      - key: TZ
+        value: America/Lima
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bloodlink-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AES_KEY_HEX
+        value: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      - key: CORS_ORIGINS
+        value: https://bloodlink-frontend.vercel.app,http://localhost:4200

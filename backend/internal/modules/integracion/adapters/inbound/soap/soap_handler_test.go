@@ -127,3 +127,51 @@ func TestSOAPServer_WSDL_Reniec_Legacy_Y_UDDI(t *testing.T) {
 		t.Errorf("esperaba 409 ante fallo de stock legacy SOAP, obtuvo %d", wLegFail.Code)
 	}
 }
+
+func TestSOAPServer_Reniec_DNIDinamicosYMenorDeEdad(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	apiV1 := router.Group("/api/v1")
+
+	handler := NewSOAPServerHandler(&mockLegacyStore{}, "http://localhost:8080/soap/v1/interoperabilidad")
+	handler.RegisterRoutes(router, apiV1)
+
+	consultarDNI := func(dni string) *httptest.ResponseRecorder {
+		body := `<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="http://bloodlink.minsa.gob.pe/soap/interoperabilidad">
+  <soap:Body>
+    <tns:ValidarIdentidadReniecRequest>
+      <dni>` + dni + `</dni>
+    </tns:ValidarIdentidadReniecRequest>
+  </soap:Body>
+</soap:Envelope>`
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodPost, "/soap/v1/interoperabilidad", bytes.NewBufferString(body))
+		router.ServeHTTP(w, req)
+		return w
+	}
+
+	// DNIs nuevos arbitrarios -> 200 OK, mayorEdad=true, determinísticos y distintos
+	w1a := consultarDNI("47829103")
+	w1b := consultarDNI("47829103")
+	w2 := consultarDNI("72910485")
+
+	if w1a.Code != http.StatusOK || !strings.Contains(w1a.Body.String(), "<mayorEdad>true</mayorEdad>") {
+		t.Fatalf("esperaba 200 y mayorEdad=true para DNI 47829103, obtuvo %d %s", w1a.Code, w1a.Body.String())
+	}
+	if w1a.Body.String() != w1b.Body.String() {
+		t.Fatalf("la respuesta para el mismo DNI 47829103 debe ser determinística")
+	}
+	if w2.Code != http.StatusOK || !strings.Contains(w2.Body.String(), "<mayorEdad>true</mayorEdad>") {
+		t.Fatalf("esperaba 200 y mayorEdad=true para DNI 72910485, obtuvo %d %s", w2.Code, w2.Body.String())
+	}
+	if w1a.Body.String() == w2.Body.String() {
+		t.Fatalf("dos DNIs distintos no deberían generar exactamente la misma respuesta")
+	}
+
+	// Caso especial de menor de edad preservado
+	wMinor := consultarDNI("61112222")
+	if wMinor.Code != http.StatusOK || !strings.Contains(wMinor.Body.String(), "<mayorEdad>false</mayorEdad>") {
+		t.Fatalf("esperaba 200 y mayorEdad=false para DNI 61112222, obtuvo %d %s", wMinor.Code, wMinor.Body.String())
+	}
+}

@@ -154,7 +154,7 @@ func authenticate(client *http.Client, baseURL, email, password string) (string,
 func fireEmergencyMatching(client *http.Client, baseURL, token string) (int, error) {
 	payload, _ := json.Marshal(map[string]any{
 		"hospitalOrigenId":  "HOSP-MINSA-01",
-		"coordenadasOrigen": "-5.1945,-80.6328",
+		"coordenadasOrigen": "-5.18377,-80.66561",
 		"medicoId":          12,
 		"tipoSangreReq":     "O",
 		"factorRhReq":       "+",

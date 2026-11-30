@@ -14,7 +14,7 @@ func TestSolicitudEmergencia_MatchingYMaquinaDeEstados(t *testing.T) {
 		t.Fatalf("esperaba ErrParametrosEmergenciaInvalidos, obtuvo %v", err)
 	}
 
-	sol, err := NuevaSolicitudEmergencia("SOL-2026-0801", "HOSP-MINSA-01", "-5.1945,-80.6328", 12, "O", "+", 2, "", now)
+	sol, err := NuevaSolicitudEmergencia("SOL-2026-0801", "HOSP-MINSA-01", "-5.18377,-80.66561", 12, "O", "+", 2, "", now)
 	if err != nil || sol.Urgencia != UrgenciaAltaVital {
 		t.Fatalf("error creando solicitud: %v", err)
 	}

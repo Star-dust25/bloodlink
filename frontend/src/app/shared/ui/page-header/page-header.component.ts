@@ -34,6 +34,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       flex-direction: column;
       gap: 0.35rem;
       max-width: 720px;
+      min-width: 0;
     }
     .page-title {
       font-size: clamp(1.65rem, 2.5vw, 2.05rem);
@@ -51,7 +52,17 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .header-actions {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.75rem;
+    }
+    @media (max-width: 640px) {
+      .page-header {
+        gap: 0.85rem;
+        margin-bottom: 1.15rem;
+      }
+      .header-actions {
+        width: 100%;
+      }
     }
   `],
 })
