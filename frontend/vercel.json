@@ -5,15 +5,15 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://BLOODLINK-BACKEND.onrender.com/api/:path*"
+      "destination": "https://bloodlink-backend-f70s.onrender.com/api/:path*"
     },
     {
       "source": "/soap/:path*",
-      "destination": "https://BLOODLINK-BACKEND.onrender.com/soap/:path*"
+      "destination": "https://bloodlink-backend-f70s.onrender.com/soap/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://BLOODLINK-BACKEND.onrender.com/health"
+      "destination": "https://bloodlink-backend-f70s.onrender.com/health"
     },
     {
       "source": "/(.*)",
